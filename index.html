@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MIA AI - Gemini Voice</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #0b0b0f;
+      color: #ffffff;
+      font-family: 'Inter', system-ui, sans-serif;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    .chat-container {
+      width: 100%;
+      max-width: 860px;
+      height: 94vh;
+      background: #0f0f14;
+      border-radius: 16px;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid #1f1f28;
+    }
+
+    .header {
+      background: #0a0a0e;
+      padding: 16px 24px;
+      border-bottom: 1px solid #1f1f28;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .logo {
+      width: 38px;
+      height: 38px;
+      background: linear-gradient(135deg, #00d4ff, #a855f7);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 700;
+      color: white;
+      box-shadow: 0 0 15px rgba(0, 212, 255, 0.5);
+    }
+
+    .chat-area {
+      flex: 1;
+      padding: 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      background: #0b0b0f;
+    }
+
+    .message {
+      max-width: 78%;
+      padding: 14px 20px;
+      border-radius: 18px;
+      line-height: 1.55;
+      font-size: 16px;
+    }
+
+    .user { align-self: flex-end; background: #1a1a22; border-bottom-right-radius: 6px; }
+    .mia  { align-self: flex-start; background: #1f1f28; border-bottom-left-radius: 6px; }
+
+    .input-area {
+      padding: 20px 24px;
+      background: #0a0a0e;
+      border-top: 1px solid #1f1f28;
+    }
+
+    .input-wrapper {
+      display: flex;
+      align-items: center;
+      background: #16161f;
+      border-radius: 9999px;
+      padding: 8px 12px;
+      border: 1px solid #2a2a35;
+      gap: 8px;
+    }
+
+    input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: white;
+      font-size: 16.5px;
+      padding: 12px 16px;
+    }
+
+    button {
+      width: 48px;
+      height: 48px;
+      background: linear-gradient(135deg, #FF0000, #FF0000);
+      border: none;
+      border-radius: 50%;
+      color: white;
+      font-size: 22px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    
+  </style>
+</head>
+<body>
+
+  <div class="chat-container">
+    <div class="header">
+      <img src="image.jpg" height="90" width="100">
+      <h1>MIA AI <span style="font-size:14px; opacity:0.7;"></span></h1>
+    </div>
+    
+    <div class="chat-area" id="chatArea">
+      <div class="message mia">
+        Szia! MIA vagyok, a te személyi asszisztensed.
+      </div>
+    </div>
+
+    <div class="input-area">
+      <div class="settings">
+        <input type="password" id="apiKey" placeholder="Gemini API kulcs (AIzaSy...)" style="width:100%; padding:8px; border-radius:8px; background:#1a1a22; border:1px solid #333;">
+      </div>
+      <div class="input-wrapper">
+        <input type="text" id="userInput" placeholder="Kérdezz bármit..." autocomplete="off">
+        <button onclick="sendMessage()">↑</button>
+      </div>
+    </div>
+  </div>
+     
+
+   <script>
+    const chatArea = document.getElementById('chatArea');
+    const input = document.getElementById('userInput');
+    const apiKeyInput = document.getElementById('apiKey');
+
+    // Ajánlott modell (2026-ban gyors és erős)
+    const MODEL = "gemini-2.5-flash";
+
+    async function sendMessage() {
+      const message = input.value.trim();
+      const apiKey = apiKeyInput.value.trim();
+
+      if (!message) return;
+      if (!apiKey) {
+        alert("❌ Először add meg a Gemini API kulcsodat!");
+        return;
+      }
+
+      // Felhasználó üzenet
+      addMessage(message, 'user');
+      input.value = "";
+
+      // MIA "gondolkodik"
+      const thinking = addMessage("Gondolkodom...", 'mia');
+
+      try {
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${apiKey}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{
+              parts: [{ text: message }]
+            }],
+            generationConfig: {
+              temperature: 0.85,
+              maxOutputTokens: 2048,
+            }
+          })
+        });
+
+        const data = await response.json();
+
+        // Töröljük a "gondolkodom" üzenetet
+        thinking.remove();
+
+        if (data.candidates && data.candidates[0]?.content?.parts[0]?.text) {
+          const reply = data.candidates[0].content.parts[0].text;
+          addMessage(reply, 'mia');
+        } else {
+          addMessage("Hiba történt a Gemini válasz feldolgozása közben.", 'mia');
+        }
+
+      } catch (err) {
+        thinking.remove();
+        addMessage("❌ Hiba: Nem sikerült kapcsolódni a Gemini API-hoz. Ellenőrizd a kulcsot és az internetet.", 'mia');
+        console.error(err);
+      }
+    }
+
+    function addMessage(text, sender) {
+      const msgDiv = document.createElement('div');
+      msgDiv.className = `message ${sender}`;
+      msgDiv.innerHTML = text.replace(/\n/g, '<br>');
+      chatArea.appendChild(msgDiv);
+      chatArea.scrollTop = chatArea.scrollHeight;
+      return msgDiv;
+    }
+
+    // Enter billentyű
+    input.addEventListener("keypress", (e) => {
+      if (e.key === "Enter") sendMessage();
+    });
+   
+  </script>
+</body>
+</html>
